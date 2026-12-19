@@ -60,7 +60,8 @@ class PlaybackService : Service() {
             })
             isActive = true
         }
-        startForeground(ID, build(null, false), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        if (android.os.Build.VERSION.SDK_INT >= 29) startForeground(ID, build(null, false), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        else startForeground(ID, build(null, false))
         registerReceiver(noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
         scope.launch {
             combine(PlayerController.current, PlayerController.playing, PlayerController.loading) { c, p, l -> Triple(c, p, l) }

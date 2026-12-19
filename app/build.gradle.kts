@@ -12,7 +12,7 @@ android {
 
     defaultConfig {
         applicationId = "com.saavndl.app"
-        minSdk = 29
+        minSdk = 26
         targetSdk = 35
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toIntOrNull() ?: 1
         versionName = System.getenv("APP_VERSION")?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "1.0.0"

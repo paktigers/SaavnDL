@@ -29,7 +29,8 @@ class DownloadService : Service() {
         super.onCreate()
         nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel(CH, "Downloads", NotificationManager.IMPORTANCE_LOW))
-        startForeground(ID, build("Preparing downloads…", 0, 0, true), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        if (android.os.Build.VERSION.SDK_INT >= 29) startForeground(ID, build("Preparing downloads…", 0, 0, true), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        else startForeground(ID, build("Preparing downloads…", 0, 0, true))
         baselineDone = Downloads.tasks.value.count { it.status == DlStatus.DONE }
         scope.launch {
             combine(Downloads.tasks, Downloads.paused) { l, p -> l to p }.collect { (list, paused) ->

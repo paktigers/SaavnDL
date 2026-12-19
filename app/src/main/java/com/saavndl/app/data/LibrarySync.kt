@@ -27,7 +27,9 @@ object LibrarySync {
     fun hasPermission(ctx: Context) =
         ContextCompat.checkSelfPermission(ctx, permissionName()) == PackageManager.PERMISSION_GRANTED
 
-    private val collection: Uri get() = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+    private val collection: Uri
+        get() = if (Build.VERSION.SDK_INT >= 29) MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        else MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
 
     fun idOf(uri: String): Long? = uri.substringAfterLast('/').toLongOrNull()
 
@@ -52,7 +54,12 @@ object LibrarySync {
         val sel: String
         val args: Array<String>?
         if (onlySaavn) {
-            sel = "${MediaStore.Audio.Media.RELATIVE_PATH} LIKE ?"; args = arrayOf("Music/SaavnDL%")
+            if (Build.VERSION.SDK_INT >= 29) {
+                sel = "${MediaStore.Audio.Media.RELATIVE_PATH} LIKE ?"; args = arrayOf("Music/SaavnDL%")
+            } else {
+                @Suppress("DEPRECATION")
+                sel = "${MediaStore.Audio.Media.DATA} LIKE ?"; args = arrayOf("%/Music/SaavnDL/%")
+            }
         } else {
             sel = "${MediaStore.Audio.Media.IS_MUSIC} != 0"; args = null
         }
@@ -79,8 +86,20 @@ object LibrarySync {
             val dir = File(ctx.filesDir, "covers").apply { mkdirs() }
             val f = File(dir, "$key.jpg")
             if (!f.exists()) {
-                val bmp = ctx.contentResolver.loadThumbnail(Uri.parse(uri), Size(300, 300), null)
-                f.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+                if (Build.VERSION.SDK_INT >= 29) {
+                    val bmp = ctx.contentResolver.loadThumbnail(Uri.parse(uri), Size(300, 300), null)
+                    f.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+                } else {
+                    // Android 8/9: read the cover embedded in the file
+                    val mmr = android.media.MediaMetadataRetriever()
+                    try {
+                        mmr.setDataSource(ctx, Uri.parse(uri))
+                        val pic = mmr.embeddedPicture ?: return ""
+                        f.writeBytes(pic)
+                    } finally {
+                        mmr.release()
+                    }
+                }
             }
             "file://" + f.absolutePath
         } catch (e: Exception) {

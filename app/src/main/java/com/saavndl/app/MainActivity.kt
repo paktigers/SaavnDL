@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity() {
                 // car panels are used day and night: default to the dark theme there
                 SaavnTheme(if (s.theme == "system" && mode == DeviceMode.CAR) "dark" else s.theme) {
                     NotificationPermission()
+                    StoragePermission()
                     AppRoot(vm, incoming) { incoming = null }
                 }
             }
@@ -104,5 +105,17 @@ private fun NotificationPermission() {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+}
+
+/** Android 8 and 9 (many car head units) need the classic storage permission to save songs to Music/SaavnDL. */
+@Composable
+private fun StoragePermission() {
+    val ctx = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT < 29 &&
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        ) launcher.launch(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE))
     }
 }
