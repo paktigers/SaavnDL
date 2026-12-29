@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -130,23 +131,6 @@ private fun DetailBody(d: Detail) {
     }
     LaunchedEffect(tab) { if (isArtist && tab == 2 && more.isEmpty()) loadMore() }
 
-    fun downloadAllAlbums() {
-        scope.launch {
-            host.snack("Fetching ${d.albums.size} albums…")
-            var n = 0
-            for (a in d.albums) {
-                try {
-                    val det = SaavnApi.loadDetail(Kind.ALBUMS, a.id, null)
-                    Downloads.enqueue(ctx, det.songs, FileNames.clean(det.name), det.songs.indices.map { it + 1 }, det.songs.size)
-                    n += det.songs.size
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                }
-            }
-            host.snack("Added $n songs to the queue")
-        }
-    }
 
     val songs = if (isArtist && tab == 2) more else d.songs
     val header: @Composable () -> Unit = {
@@ -159,11 +143,6 @@ private fun DetailBody(d: Detail) {
     if (isArtist && tab == 1) {
         LazyColumn(Modifier.fillMaxSize()) {
             item { header() }
-            if (d.albums.isNotEmpty()) item {
-                FilledTonalButton(onClick = { downloadAllAlbums() }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-                    Icon(Icons.Filled.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Download all albums (${d.albums.size})")
-                }
-            }
             items(d.albums) { c -> CollRow(c) { host.push(Route.Detail(Kind.ALBUMS, c.id, null, c.name, c.image)) } }
         }
     } else {
@@ -188,6 +167,8 @@ private fun ArtistTabs(tab: Int, hasAlbums: Boolean, onTab: (Int) -> Unit) {
 private fun Header(d: Detail, songs: List<Song>, numbered: Boolean, sub: String) {
     val ctx = LocalContext.current
     val host = LocalHost.current
+    var addAll by remember { mutableStateOf(false) }
+    if (addAll) AddToPlaylistDialog(songs) { addAll = false }
     Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Cover(d.image, 170.dp, radius = if (d.kind == Kind.ARTISTS) 85.dp else 22.dp)
         Spacer(Modifier.height(14.dp))
@@ -196,11 +177,9 @@ private fun Header(d: Detail, songs: List<Song>, numbered: Boolean, sub: String)
         Text("${songs.size} songs", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = {
-                if (songs.isEmpty()) return@Button
-                Downloads.enqueue(ctx, songs, sub, if (numbered) songs.indices.map { it + 1 } else null, if (numbered) songs.size else 0)
-                host.snack("Added ${songs.size} songs to queue")
-            }) { Icon(Icons.Filled.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Download all")) }
+            Button(onClick = { if (songs.isNotEmpty()) addAll = true }) {
+                Icon(Icons.Filled.PlaylistAdd, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Add to playlist"))
+            }
             FilledTonalButton(onClick = { if (songs.isNotEmpty()) PlayerController.playQueue(songs.map { it.toTrack() }, 0) }) {
                 Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(tr("Play"))
             }

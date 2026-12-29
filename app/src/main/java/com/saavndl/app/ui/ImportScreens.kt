@@ -108,13 +108,9 @@ fun SpotifyImportScreen(initial: String, vm: AppVM, onBack: () -> Unit) {
         }
         if (found.isNotEmpty()) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = {
-                    Downloads.enqueue(ctx, found, FileNames.clean(vm.spList?.name ?: "Spotify"), found.indices.map { it + 1 }, found.size)
-                    host.snack("Added ${found.size} songs to the queue")
-                }) { Icon(Icons.Filled.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Download all")) }
                 vm.spPlaylistId?.let { id ->
                     OutlinedButton(onClick = { host.push(Route.Playlist(id)) }) {
-                        Icon(Icons.Filled.PlaylistPlay, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Open playlist")
+                        Icon(Icons.Filled.PlaylistPlay, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Open playlist to download")
                     }
                 }
             }

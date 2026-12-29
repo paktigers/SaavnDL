@@ -9,6 +9,7 @@ import android.media.MediaPlayer
 import android.net.Uri
 import androidx.core.content.ContextCompat
 import com.saavndl.app.data.Song
+import com.saavndl.app.data.Stores
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -26,7 +27,8 @@ data class Track(
 fun Song.toTrack(): Track {
     val q = downloads.firstOrNull { it.quality == "160kbps" } ?: downloads.firstOrNull { it.quality == "96kbps" }
         ?: downloads.lastOrNull()
-    return Track(id, name, artists, thumb, q?.url.orEmpty(), album, duration, image, this)
+    val local = Stores.library.items.value.firstOrNull { it.songId == id }?.uri
+    return Track(id, name, artists, thumb, local ?: q?.url.orEmpty(), album, duration, image, this)
 }
 
 object PlayerController {

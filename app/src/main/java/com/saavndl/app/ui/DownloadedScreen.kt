@@ -26,7 +26,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.saavndl.app.data.LibItem
+import com.saavndl.app.data.Song
 import com.saavndl.app.data.Stores
+import com.saavndl.app.data.toSong
 import com.saavndl.app.data.fmtSize
 import com.saavndl.app.data.tr
 import com.saavndl.app.download.TagEditor
@@ -57,6 +59,7 @@ fun DownloadedScreen(onBack: () -> Unit) {
     val sel = remember { mutableStateListOf<String>() }
     var menuItem by remember { mutableStateOf<LibItem?>(null) }
     var toDelete by remember { mutableStateOf<List<LibItem>?>(null) }
+    var addTo by remember { mutableStateOf<List<Song>?>(null) }
     var edit by remember { mutableStateOf<LibItem?>(null) }
     var tools by remember { mutableStateOf(false) }
     var dupDialog by remember { mutableStateOf<List<List<LibItem>>?>(null) }
@@ -84,6 +87,7 @@ fun DownloadedScreen(onBack: () -> Unit) {
                     IconButton(onClick = { sel.clear() }) { Icon(Icons.Filled.Close, "Cancel selection") }
                     Text("${sel.size} selected", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                     IconButton(onClick = { sel.clear(); sel.addAll(shown.map { it.uri }) }) { Icon(Icons.Filled.SelectAll, "Select all") }
+                    IconButton(onClick = { addTo = items.filter { it.uri in sel }.map { it.toSong() }; sel.clear() }) { Icon(Icons.Filled.PlaylistAdd, "Add to playlist") }
                     IconButton(onClick = { toDelete = items.filter { it.uri in sel } }) { Icon(Icons.Filled.Delete, "Delete selected", tint = MaterialTheme.colorScheme.error) }
                 }
             }
@@ -182,6 +186,7 @@ fun DownloadedScreen(onBack: () -> Unit) {
         MenuSheet(
             li.title, li.artist, li.thumb,
             buildList {
+                add(MenuItem(Icons.Filled.PlaylistAdd, tr("Add to playlist")) { menuItem = null; addTo = listOf(li.toSong()) })
                 add(MenuItem(Icons.Filled.SkipNext, tr("Play next")) { menuItem = null; PlayerController.playNext(li.track()); host.snack("Will play next") })
                 add(MenuItem(Icons.Filled.QueueMusic, tr("Add to queue")) { menuItem = null; PlayerController.addToQueue(li.track()); host.snack("Added to queue") })
                 add(MenuItem(Icons.Filled.FormatListBulleted, "Go to Queue") { menuItem = null; host.push(Route.PlayQueue) })
@@ -241,6 +246,7 @@ fun DownloadedScreen(onBack: () -> Unit) {
         )
     }
 
+    addTo?.let { AddToPlaylistDialog(it) { addTo = null } }
     edit?.let { TagEditorDialog(it) { edit = null } }
 }
 

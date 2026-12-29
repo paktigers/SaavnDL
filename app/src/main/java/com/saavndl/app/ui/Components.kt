@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
@@ -88,6 +89,8 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.saavndl.app.data.Kind
 import com.saavndl.app.data.Song
+import com.saavndl.app.data.isInLibrary
+import com.saavndl.app.data.songKey
 import com.saavndl.app.data.Stores
 import com.saavndl.app.data.compactNum
 import com.saavndl.app.data.fmtDur
@@ -216,7 +219,7 @@ fun DownloadStatusIcon(dl: DlTask?, inLibrary: Boolean, idle: Boolean = true) {
         }
         d != null && d.status == DlStatus.FAILED -> Icon(Icons.Filled.Refresh, "Retry", tint = MaterialTheme.colorScheme.error)
         inLibrary || (d != null && (d.status == DlStatus.DONE || d.status == DlStatus.SKIPPED)) -> DownloadedBadge(24.dp)
-        idle -> Icon(Icons.Filled.Download, "Download", tint = MaterialTheme.colorScheme.primary)
+        idle -> Icon(Icons.Filled.AddCircleOutline, "Add to playlist", tint = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -319,6 +322,7 @@ fun SongsList(
     val lib by Stores.library.items.collectAsState()
     val taskBy = remember(tasks) { tasks.groupBy { it.song.id }.mapValues { it.value.last() } }
     val libIds = remember(lib) { lib.map { it.songId }.toSet() }
+    val libKeys = remember(lib) { lib.map { songKey(it.title, it.artist) }.toSet() }
     val cur by PlayerController.current.collectAsState()
     val playing by PlayerController.playing.collectAsState()
     var menuSong by remember { mutableStateOf<Song?>(null) }
@@ -329,13 +333,6 @@ fun SongsList(
         if (onEnd != null && songs.isNotEmpty() && lastVisible >= songs.size - 2) onEnd()
     }
 
-    fun download(idx: List<Int>) {
-        val list = idx.map { songs[it] }
-        val pos = if (numbered) idx.map { it + 1 } else null
-        Downloads.enqueue(ctx, list, sub, pos, if (numbered) songs.size else 0)
-        host.snack(if (list.size == 1) "Added to queue" else "Added ${list.size} songs to queue")
-    }
-
     Column(modifier) {
         AnimatedVisibility(sel.active) {
             Surface(color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
@@ -344,7 +341,6 @@ fun SongsList(
                     Text("${sel.ids.size} selected", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                     IconButton(onClick = { sel.ids.clear(); sel.ids.addAll(songs.indices.toList()) }) { Icon(Icons.Filled.SelectAll, "Select all") }
                     IconButton(onClick = { addTo = sel.ids.sorted().map { songs[it] }; sel.clear() }) { Icon(Icons.Filled.PlaylistAdd, "Add to playlist") }
-                    IconButton(onClick = { download(sel.ids.sorted()); sel.clear() }) { Icon(Icons.Filled.Download, "Download selected") }
                     if (onRemoveSelected != null) IconButton(onClick = {
                         onRemoveSelected(sel.ids.sorted().map { songs[it] }); sel.clear()
                     }) { Icon(Icons.Filled.Delete, "Remove selected", tint = MaterialTheme.colorScheme.error) }
@@ -357,7 +353,7 @@ fun SongsList(
                 SongRow(
                     song = s, selecting = sel.active, selected = i in sel.ids, isCurrent = cur?.id == s.id, playing = playing,
                     fav = favs.any { it.id == s.id },
-                    dl = taskBy[s.id], inLibrary = s.id in libIds,
+                    dl = taskBy[s.id], inLibrary = isInLibrary(s, libIds, libKeys),
                     onClick = {
                         if (sel.active) sel.toggle(i)
                         else if (cur?.id == s.id) PlayerController.toggle()
@@ -365,10 +361,11 @@ fun SongsList(
                     },
                     onLong = { sel.toggle(i) },
                     onDownload = {
+                        // Spotify style: a song is first put into a playlist, and the playlist is downloaded
                         val t = taskBy[s.id]
                         if (t != null && t.status == DlStatus.FAILED) Downloads.retry(ctx, t.id)
-                        else if (s.id in libIds) host.snack("Already in your library")
-                        else download(listOf(i))
+                        else if (isInLibrary(s, libIds, libKeys)) host.snack("Already downloaded")
+                        else addTo = listOf(s)
                     },
                     onCancelDl = { taskBy[s.id]?.let { Downloads.cancel(it.id) } },
                     onFav = { Stores.toggleFavorite(s) },

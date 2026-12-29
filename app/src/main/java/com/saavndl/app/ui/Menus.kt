@@ -143,11 +143,6 @@ fun SongMenu(song: Song, extra: List<MenuItem> = emptyList(), onDismiss: () -> U
         add(MenuItem(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (fav) "Remove from Liked Songs" else "Add to Liked Songs") {
             Stores.toggleFavorite(song); onDismiss()
         })
-        add(MenuItem(Icons.Filled.Download, if (downloaded) "Downloaded" else if (busy) "Downloading…" else "Download") {
-            if (downloaded) host.snack("Already in your library")
-            else if (!busy) { Downloads.enqueue(ctx, listOf(song)); host.snack("Added to queue") }
-            onDismiss()
-        })
         add(MenuItem(Icons.Filled.QueueMusic, tr("Add to queue")) { PlayerController.addToQueue(song.toTrack()); host.snack("Added to queue"); onDismiss() })
         add(MenuItem(Icons.Filled.SkipNext, tr("Play next")) { PlayerController.playNext(song.toTrack()); host.snack("Will play next"); onDismiss() })
         add(MenuItem(Icons.Filled.FormatListBulleted, "Go to Queue") { onDismiss(); host.push(Route.PlayQueue) })

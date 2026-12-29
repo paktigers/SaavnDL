@@ -186,9 +186,6 @@ fun NowPlayingScreen(onBack: () -> Unit, embedded: Boolean = false) {
                 IconButton(onClick = { Stores.toggleFavorite(song) }) {
                     Icon(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Favorite", tint = if (fav) androidx.compose.ui.graphics.Color(0xFFFF5C8A) else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                IconButton(onClick = { Downloads.enqueue(ctx, listOf(song)); host.snack("Added to queue") }) {
-                    Icon(Icons.Filled.Download, "Download", tint = MaterialTheme.colorScheme.primary)
-                }
                 IconButton(onClick = { addTo = listOf(song) }) { Icon(Icons.Filled.PlaylistAdd, "Add to playlist", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             IconButton(onClick = { host.push(Route.PlayQueue) }) { Icon(Icons.Filled.QueueMusic, "Queue", tint = MaterialTheme.colorScheme.onSurfaceVariant) }

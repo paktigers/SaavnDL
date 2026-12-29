@@ -216,6 +216,14 @@ object Stores {
         playlists.init(ctx)
     }
 
+    /** True when this song is already downloaded (same JioSaavn id, or same title + first artist). */
+    fun isDownloaded(s: Song): Boolean {
+        val items = library.items.value
+        if (items.any { it.songId == s.id }) return true
+        val k = songKey(s.name, s.artists)
+        return items.any { songKey(it.title, it.artist) == k }
+    }
+
     fun toggleFavorite(s: Song) {
         val adding = favorites.items.value.none { it.id == s.id }
         favorites.update { l -> if (adding) listOf(s) + l else l.filter { it.id != s.id } }
@@ -310,3 +318,19 @@ object Backup {
         return "Restored ${favs.size} favorites and ${lists.size} playlists"
     }
 }
+
+
+fun songKey(title: String, artist: String): String {
+    fun n(x: String) = x.lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "")
+    return n(title) + "|" + n(artist.split(",", "&").first())
+}
+
+fun isInLibrary(s: Song, ids: Set<String>, keys: Set<String>): Boolean = s.id in ids || songKey(s.name, s.artists) in keys
+
+/** A downloaded file as a Song, so it can be put into a playlist. Playback uses the local file (see Song.toTrack). */
+fun LibItem.toSong(): Song = Song(
+    id = songId, name = title, artists = artist,
+    firstArtist = albumArtist.ifBlank { artist.split(",").first().trim() },
+    album = album, year = year, duration = 0, language = language, label = label, copyright = copyright,
+    playCount = 0L, url = url, image = image.ifBlank { thumb }, thumb = thumb, downloads = emptyList()
+)

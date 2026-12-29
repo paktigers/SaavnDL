@@ -317,18 +317,20 @@ class AppVM : ViewModel() {
                 val lines = ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.readLines()
                     ?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
                 if (lines.isEmpty()) { batchStatus = "File is empty"; return@launch }
-                var found = 0
+                val matched = ArrayList<Song>()
                 lines.forEachIndexed { i, line ->
                     batchStatus = "Searching ${i + 1}/${lines.size}: $line"
                     try {
                         val (_, res) = SaavnApi.searchSongs(line, 0, 1)
-                        res.firstOrNull()?.let { Downloads.enqueue(ctx, listOf(it)); found++ }
+                        res.firstOrNull()?.let { matched.add(it) }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
                     }
                 }
-                batchStatus = "Done: queued $found of ${lines.size} songs"
+                val unique = matched.distinctBy { it.id }
+                if (unique.isNotEmpty()) Stores.createPlaylist("Imported songs", unique)
+                batchStatus = "Done: playlist \"Imported songs\" created with ${unique.size} of ${lines.size} songs. Open it in Library to download."
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -63,8 +63,14 @@ object Downloads {
     fun setPaused(v: Boolean) { _paused.value = v }
 
     /** positions: 1-based track number per song (for albums/playlists), or null. */
-    fun enqueue(ctx: Context, songs: List<Song>, sub: String = "", positions: List<Int>? = null, total: Int = 0) {
-        if (songs.isEmpty()) return
+    fun enqueue(ctx: Context, songsIn: List<Song>, sub: String = "", positionsIn: List<Int>? = null, total: Int = 0) {
+        // one song is downloaded only once: skip songs that are already downloaded or already waiting in the queue
+        val busy = _tasks.value.filter { it.active }.map { it.song.id }.toSet()
+        val seen = HashSet<String>()
+        val keep = songsIn.indices.filter { i -> val s = songsIn[i]; s.id !in busy && !Stores.isDownloaded(s) && seen.add(s.id) }
+        if (keep.isEmpty()) return
+        val songs = keep.map { songsIn[it] }
+        val positions = positionsIn?.let { p -> keep.map { p.getOrNull(it) ?: 0 } }
         val cfg = SettingsStore.state.value
         if (cfg.concurrent != semSize) { sem = Semaphore(cfg.concurrent); semSize = cfg.concurrent }
         val sm = sem
@@ -166,6 +172,10 @@ object Downloads {
 
     private suspend fun process(id: String) {
         val t = _tasks.value.firstOrNull { it.id == id } ?: return
+        if (Stores.isDownloaded(t.song)) {
+            patch(id) { it.copy(status = DlStatus.SKIPPED, progress = 1f, message = "Already downloaded") }
+            return
+        }
         val cfg = SettingsStore.state.value
         val ctx = SaavnApp.instance
         val tmpDir = ctx.cacheDir
@@ -185,6 +195,7 @@ object Downloads {
                 return
             }
 
+            if (song.downloads.isEmpty()) song = SaavnApi.songById(song.id)   // songs coming from the library carry no link
             var q = pick(song, cfg.quality) ?: throw IOException("No download link for this song")
             var last = 0f
             val onProgress: (Float) -> Unit = { p ->

@@ -34,6 +34,8 @@ import com.saavndl.app.data.SettingsStore
 import com.saavndl.app.data.Song
 import com.saavndl.app.data.Stores
 import com.saavndl.app.data.fmtDur
+import com.saavndl.app.data.isInLibrary
+import com.saavndl.app.data.songKey
 import com.saavndl.app.data.tr
 import com.saavndl.app.download.DlStatus
 import com.saavndl.app.download.Downloads
@@ -182,8 +184,9 @@ fun PlaylistScreen(id: String, onBack: () -> Unit) {
     val tasks by Downloads.tasks.collectAsState()
     val lib by Stores.library.items.collectAsState()
     val libIds = remember(lib) { lib.map { it.songId }.toSet() }
+    val libKeys = remember(lib) { lib.map { songKey(it.title, it.artist) }.toSet() }
     val taskBy = remember(tasks) { tasks.groupBy { it.song.id }.mapValues { it.value.last() } }
-    val dlDone = songs.count { it.id in libIds }
+    val dlDone = songs.count { isInLibrary(it, libIds, libKeys) }
     val dlActive = songs.mapNotNull { taskBy[it.id] }.filter { it.active }
     val dlState = when {
         songs.isNotEmpty() && dlDone == songs.size -> 2
@@ -193,7 +196,7 @@ fun PlaylistScreen(id: String, onBack: () -> Unit) {
     val dlProgress = if (songs.isEmpty()) 0f else (dlDone + dlActive.fold(0f) { a, t -> a + t.progress }) / songs.size
 
     fun downloadAll() {
-        val todo = songs.filter { it.id !in libIds && taskBy[it.id]?.active != true }
+        val todo = songs.filter { !isInLibrary(it, libIds, libKeys) && taskBy[it.id]?.active != true }
         if (todo.isEmpty()) { host.snack("All songs are already downloaded"); return }
         Stores.setPlaylistAutoDownload(id, true)   // songs added later are downloaded automatically
         val positions = todo.map { s -> songs.indexOfFirst { it.id == s.id } + 1 }
@@ -308,7 +311,7 @@ fun PlaylistScreen(id: String, onBack: () -> Unit) {
                         }
                     } else if (sel.isEmpty()) {
                         val t = taskBy[s.id]
-                        val inLib = s.id in libIds
+                        val inLib = isInLibrary(s, libIds, libKeys)
                         if (inLib || (t != null && (t.active || t.status == DlStatus.FAILED))) {
                             IconButton(onClick = {
                                 if (t != null && t.active) Downloads.cancel(t.id)
@@ -364,8 +367,9 @@ fun FavoritesScreen(onBack: () -> Unit) {
     val tasks by Downloads.tasks.collectAsState()
     val lib by Stores.library.items.collectAsState()
     val libIds = remember(lib) { lib.map { it.songId }.toSet() }
+    val libKeys = remember(lib) { lib.map { songKey(it.title, it.artist) }.toSet() }
     val taskBy = remember(tasks) { tasks.groupBy { it.song.id }.mapValues { it.value.last() } }
-    val dlDone = favs.count { it.id in libIds }
+    val dlDone = favs.count { isInLibrary(it, libIds, libKeys) }
     val dlActive = favs.mapNotNull { taskBy[it.id] }.filter { it.active }
     val dlState = when {
         favs.isNotEmpty() && dlDone == favs.size -> 2
@@ -374,7 +378,7 @@ fun FavoritesScreen(onBack: () -> Unit) {
     }
     val dlProgress = if (favs.isEmpty()) 0f else (dlDone + dlActive.fold(0f) { a, t -> a + t.progress }) / favs.size
     fun downloadAll() {
-        val todo = favs.filter { it.id !in libIds && taskBy[it.id]?.active != true }
+        val todo = favs.filter { !isInLibrary(it, libIds, libKeys) && taskBy[it.id]?.active != true }
         if (todo.isEmpty()) { host.snack("All songs are already downloaded"); return }
         SettingsStore.update { it.copy(autoFavDownload = true) }   // newly liked songs are downloaded automatically
         Downloads.enqueue(ctx, todo, "Liked Songs")
